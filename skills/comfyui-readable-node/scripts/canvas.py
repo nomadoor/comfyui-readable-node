@@ -1933,7 +1933,6 @@ def _model_chain_end_left_of(cv, nodes, sid, srcs):
     """The last node of a model chain whose model goes into a node of the sampler's column of sources, when its right
     edge is not that of the column just left of the column: (its id, the node it feeds, (that column's right edge, the
     node giving it))."""
-    col_left = min(G.rect(nodes[i])[0] for i in srcs)
     # the column just left is made of this stage's nodes: what feeds this sampler, not what feeds an earlier stage's
     mine = upstream(cv.s, sid)
     for p in [i for i in mine if is_sampler(nodes.get(i, {}))]:
@@ -1952,12 +1951,14 @@ def _model_chain_end_left_of(cv, nodes, sid, srcs):
             rm = G.rect(m)
             if rm[2] > G.rect(nodes[r])[0]:
                 continue    # a wire going back: the backward-wire check says it
-            # the column just left: the nodes between the chain's row and the bottom of the column of sources
+            # the column just left: the nodes between the chain's row and the bottom of the column of sources, left of
+            # the node it feeds (in a right-aligned column a wider node reaches further left than a narrow guider, and
+            # the node put left of the guider stands above that wider one)
             bottom = max(G.rect(nodes[i])[3] for i in srcs)
             edges = [(round(G.rect(o)[2]), o["id"]) for o in cv.s["nodes"]
                      if o["id"] in mine and cv.placed(o) and o["id"] != m["id"] and o["id"] not in srcs
                      and o.get("type") not in {"Reroute"} | NOTE_TYPES
-                     and G.rect(o)[2] <= col_left and G.rect(o)[3] > rm[1] and G.rect(o)[1] < bottom]
+                     and G.rect(o)[2] <= G.rect(nodes[r])[0] and G.rect(o)[3] > rm[1] and G.rect(o)[1] < bottom]
             if edges and abs(round(rm[2]) - max(edges)[0]) > 2:
                 return m["id"], r, max(edges)
     return None
@@ -5401,6 +5402,14 @@ def _op_inputs(cv, work, args):
     if gap == "wide":
         wide_note(cv, srcs, [tid])
     gap = (GAP_WIDE if gap == "wide" else H_GAP if gap is None else gap) + frame_pad(cv, srcs, [tid], "left")
+    # the column reads as one width: a narrower source (a Basic Guider beside the scheduler and the latent) takes the
+    # widest width of the column, not counting text nodes (a latent is not made as wide as a text encoder)
+    col_w = max([cv.node(i)["size"][0] for i in srcs if cv.node(i)["size"][0] < nodesize.MULTILINE_MIN_W] or [0])
+    for sid in srcs:
+        n = cv.node(sid)
+        if n["size"][0] < col_w and not n.get("width_set"):
+            n["size"][0] = col_w
+            cv.changed.add(sid)
     rt = G.rect(t)
     right = rt[0] - gap
     y = 0

@@ -108,9 +108,7 @@ def autogrow_room(info, sock):
     return add
 
 
-# Nodes 2.0 draws nodes at least 225px wide (the frontend's minimum node width).
-# Even where the legacy renderer allows narrower, 225px is the lower bound so both look the same.
-MIN_NODE_WIDTH = 225
+# Nodes 2.0 draws a node at least as wide as the legacy renderer's initial width, so the two renderers give the same width.
 # The legacy renderer cuts the title with "..." when the node is narrower than the title width + 30 on each side.
 # At exactly +60 (Conditioning Zero Out, 144 + 60 = 204px) it was still cut, so 10px of margin is added.
 TITLE_PAD = 70
@@ -122,8 +120,8 @@ def title_fits_width(title):
 
 
 def min_width(title):
-    """Lower bound of a node's width: the larger of the full-title width and the Nodes 2.0 minimum width."""
-    return max(MIN_NODE_WIDTH, title_fits_width(title))
+    """Lower bound of a node's width: the width at which the whole title is visible."""
+    return title_fits_width(title)
 
 
 def estimate_unknown(n):
