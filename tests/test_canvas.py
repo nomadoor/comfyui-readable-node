@@ -1006,12 +1006,28 @@ put 8 right 42 top gap 400
         self.assertEqual(self.cv().node("r")["size"][1] - short, C.TEXT_MIN_H - C.nodesize.MULTILINE_H)
 
     def test_a_column_widens_a_node_to_the_next_wider_within_60_not_only_the_widest(self):
-        # a text encoder (400) above FluxGuidance (270) above BasicGuider (225): the guider takes 270, as a Conditioning
-        # Zero Out takes the Empty Latent's width; the encoder keeps its own
+        # a text encoder (400) above FluxGuidance (270) above Conditioning (Combine) (224): the combine takes 270, as a
+        # Conditioning Zero Out takes the Empty Latent's width; the encoder keeps its own
+        self.do("add ConditioningCombine cc")
         self.do("put 42 origin")
-        self.do("stack 42 26 22")
+        self.do("stack 42 26 cc")
         cv = self.cv()
-        self.assertEqual([cv.node(i)["size"][0] for i in ("42", "26", "22")], [400, 270, 270])
+        self.assertEqual([cv.node(i)["size"][0] for i in ("42", "26", "cc")], [400, 270, 270])
+
+    def test_inputs_gives_a_narrow_source_the_column_width_but_not_a_text_encoder_width(self):
+        # SamplerCustomAdvanced's column: Basic Guider (159) takes the latent's width (270) before FluxGuidance is put
+        # left of it, so FluxGuidance stands clear of the latent; a KSampler's latent is not made as wide as its encoder
+        self.do("put 13 origin")
+        self.do("inputs 13")
+        cv = self.cv()
+        self.assertEqual(cv.node("22")["size"][0], cv.node("27")["size"][0])
+        self.do("add KSampler ks")
+        self.do("link 6.0 ks.positive 27.0 ks.latent_image")
+        self.do("put ks origin")
+        self.do("inputs ks")
+        cv = self.cv()
+        self.assertEqual(cv.node("6")["size"][0], 400)
+        self.assertLess(cv.node("27")["size"][0], 400)
 
     def test_widening_a_column_to_the_right_keeps_the_gap_to_the_next_column(self):
         # a left-aligned column (BasicGuider 225 over FluxGuidance 270) with a node right of the narrower one: the
